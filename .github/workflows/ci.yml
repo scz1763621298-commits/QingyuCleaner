@@ -1,0 +1,29 @@
+name: macOS
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Select an SDK with Liquid Glass
+        shell: bash
+        run: |
+          if [[ "$(xcrun --show-sdk-version | cut -d. -f1)" -ge 26 ]]; then exit 0; fi
+          for app in /Applications/Xcode*.app; do
+            developer="$app/Contents/Developer"
+            major="$(DEVELOPER_DIR="$developer" xcrun --sdk macosx --show-sdk-version | cut -d. -f1)"
+            if [[ "$major" -ge 26 ]]; then
+              echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo 'macOS SDK 26 or newer is required.' >&2
+          exit 1
+      - name: Run isolated tests
+        run: ./scripts/test.sh
+      - name: Build and verify native app
+        run: ./scripts/build.sh
